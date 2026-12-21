@@ -83,3 +83,26 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 **Παρατηρήσεις προς έλεγχο (υποθέσεις):**
 - Το get_table_info έχει φτωχό docstring και επικαλύπτεται με το describe_table.
 - Το docstring του list_tables λέει "Use this first", ενώ το system.md λέει να καλείται πρώτα το get_workspace_paths. Στο run 20261220-194556-d413 κλήθηκε πρώτα το list_tables.
+
+---
+
+## Case 3: Exam baseline (before any improvement)
+
+**Roles:** Pilot = _who types_ · Scientist = _who predicts and records_
+
+**Prediction (committed before the run):**
+> Περιμένουμε ότι ο DaMi θα απαντήσει εύκολα το Q1 (πίνακες και γραμμές) και το Q7 (plot του sensors table), και ότι θα καταφέρει το clustering με οπτικοποίηση (Q4). Περιμένουμε δυσκολία στο Q2 (segmentation πελατών) και στο Q5 (ασυνήθιστες μετρήσεις sensors), και ότι θα μπερδευτεί στο Q3 (marketing segments) και στο Q8 (5 clusters και μέσο εισόδημα του πλουσιότερου). Το Q6 (ύποπτες συναλλαγές) είναι αόριστο και μπορεί να απαντήσει οτιδήποτε.
+
+**What we did:**
+- ...
+
+**Evidence:** exam files `runs/exam-baseline-....csv` and `.md`
+
+**Reflection questions:** (answer the questions of this case from the README)
+1. ...
+
+**Prediction vs. result: what surprised us?**
+> ...
+
+**AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
+> ...

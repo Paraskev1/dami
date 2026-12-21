@@ -57,3 +57,29 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 
 **Prediction vs. result: what surprised us?**
 > Η πρόβλεψή μας επιβεβαιώθηκε στο βασικό της σημείο: με εργαλεία ο DaMi ξεχνά πιο γρήγορα. Μας εξέπληξε ότι ξέχασε το όνομα και χωρίς εργαλεία (Run A), και μάθαμε ότι το όριο μετριέται σε μηνύματα, όχι σε ερωτήσεις: 5 ερωτήσεις χωρίς εργαλεία είναι ήδη 10 μηνύματα. Μας εξέπληξε επίσης ότι στο C2 ο DaMi δεν παραδέχτηκε ότι δεν ξέρει αλλά απάντησε με σιγουριά "DaMi", επειδή το συμπέρανε από το path του project. Η απάντηση αυτή ήταν λανθασμένη.
+
+---
+
+## Notes: Step 1, code reading (Questions 1 and 3)
+
+Δεν είναι πείραμα, οπότε δεν υπάρχει πρόβλεψη. Οι απαντήσεις βασίζονται στον κώδικα του repo.
+
+**Q1.1 Τι κάνει το src/dami/kaggle/llm_DaMi.ipynb:**
+- Ορίζει παραμέτρους (MODEL = qwen3.5:9b, IDLE_MINUTES = 20, MAX_HOURS = 4) που αλλάζει το `dami kaggle start` πριν το ανεβάσει.
+- Ελέγχει τη GPU (nvidia-smi), εγκαθιστά zstd, Ollama και pyngrok.
+- Ξεκινά το `ollama serve` μόνο στο 127.0.0.1:11434 με OLLAMA_CONTEXT_LENGTH=8192 και OLLAMA_KEEP_ALIVE=30m, κατεβάζει το μοντέλο και κάνει δοκιμαστική ερώτηση.
+- Ανοίγει ngrok tunnel που προωθεί το δημόσιο URL στο localhost:11434 και ξαναγράφει το Host header σε localhost (το Ollama απαντά μόνο σε αυτό). Τυπώνει το OLLAMA_HOST=<url>, που το `dami kaggle start` γράφει στο .env.
+- Κάθε 30 δευτερόλεπτα μετρά τα αιτήματα στο tunnel και σταματά μετά από 20 λεπτά αδράνειας ή 4 ώρες, για να μην ξοδεύεται η ποσόστωση GPU.
+- Τεχνολογίες που καλύπτει: Kaggle, Ollama, Qwen, ngrok.
+
+**Q1.2 Πού τρέχει και γιατί όχι τοπικά:** τρέχει σε απομακρυσμένο μηχάνημα του Kaggle με GPU. Ένα μοντέλο 9B παραμέτρων χρειάζεται μνήμη GPU και χωρίς GPU είναι πολύ αργό. Η τοπική εκτέλεση είναι θεωρητικά δυνατή με κατάλληλο υλικό, άρα το Kaggle είναι πρακτική επιλογή και όχι η μοναδική δυνατή.
+
+**Q3.1 Πού δημιουργείται ο agent:** στο src/dami/agent.py, συνάρτηση build_agent(). Παίρνει: μοντέλο από make_model() (model.py, δείχνει στο OLLAMA_HOST), system prompt από load_system_prompt() (διαβάζει το prompts/system.md και βάζει τα paths data_dir και plots_dir), εργαλεία από make_mcp_client(), SlidingWindowConversationManager, και hooks για καταγραφή (RunRecorder, VictoriaMetricsHook).
+
+**Q3.2 Πού ζουν τα εργαλεία και πώς τα βρίσκει ο agent:** στον φάκελο src/dami/mcp_server/ (server.py και tools/: data_tools.py, clustering_tools.py, plot_tools.py, misc_tools.py). Κάθε εργαλείο είναι Python συνάρτηση με `@mcp.tool(...)` και register(mcp). Το όνομα, οι τύποι και το docstring γίνονται το schema που βλέπει το LLM (περίπου 1.721 tokens για 11 εργαλεία). Η make_mcp_client() εκκινεί τον server ως διεργασία και συνδέεται μέσω stdio. Ο client ρωτά τον server ποια εργαλεία έχει. Αυτό φάνηκε από το `dami doctor` ("MCP server started with 11 tools") και από το "Hands: 11 tools" στο Streamlit.
+
+**Q3.3 Conversation manager:** στο agent.py, SlidingWindowConversationManager(window_size=MAX_HISTORY_MESSAGES) με MAX_HISTORY_MESSAGES = 8. Κρατά μόνο τα τελευταία 8 μηνύματα (όχι ερωτήσεις). Κάθε αίτημα και αποτέλεσμα εργαλείου μετράει ως 2 μηνύματα. Επιβεβαιώθηκε πειραματικά στο Case 2.
+
+**Παρατηρήσεις προς έλεγχο (υποθέσεις):**
+- Το get_table_info έχει φτωχό docstring και επικαλύπτεται με το describe_table.
+- Το docstring του list_tables λέει "Use this first", ενώ το system.md λέει να καλείται πρώτα το get_workspace_paths. Στο run 20261220-194556-d413 κλήθηκε πρώτα το list_tables.

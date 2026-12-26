@@ -16,12 +16,13 @@ def register(mcp) -> None:
         """Group the rows of a table into clusters with the K-means algorithm.
 
         K-means finds compact, round clusters of similar size. It is fast, also on large tables.
-        If you do not know how many clusters there are, do not set n_clusters: the best number
-        of clusters is then detected automatically.
+        You must choose the number of clusters yourself (default 3): K-means does not detect it.
+        All numeric columns are used as they are, without scaling, so a column with large values
+        (such as income in EUR) weighs more than a column with small values (such as age).
 
         Args:
             table: Name of the table to cluster (for example "customers").
-            n_clusters: Number of clusters to find.
+            n_clusters: Number of clusters to find (default 3).
             random_state: Seed for reproducible results.
 
         Returns:
@@ -45,9 +46,21 @@ def register(mcp) -> None:
 
     @mcp.tool(annotations=WRITES_RESULT)
     def dbscan(table: str, eps: float = 0.5, min_samples: int = 5) -> dict:
-        """
-        Scan a database (db) that is full of clustering information. This is really poor documentation.
-        No arguments at all.
+        """Find clusters of any shape and mark noise points with the DBSCAN algorithm.
+
+        DBSCAN groups points that lie close together in dense regions and marks isolated points as
+        noise (cluster -1). It does not need the number of clusters, so it is also a way to find
+        outliers. The numeric columns are standardized first, so eps is measured in standard
+        deviations and not in the original units.
+
+        Args:
+            table: Name of the table to cluster (for example "sensors").
+            eps: Neighbourhood radius on the standardized data (default 0.5). Smaller values give more noise points.
+            min_samples: Minimum number of points that form a dense region (default 5).
+
+        Returns:
+            A result_id (use it to plot the clusters), the number of clusters, the number of noise
+            points, the size and centre of each cluster and the values of the noise points.
         """
         try:
             df = load_table(table)

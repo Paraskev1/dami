@@ -22,9 +22,9 @@ def register(mcp) -> None:
             df = load_table(table)
             x, y = numeric_columns(df)[:2]
 
-            os.makedirs(os.path.dirname(save_path), exist_ok=True)
             if not save_path:
                 save_path = str(get_settings().plots_dir / f"{table}_scatter.png")
+            os.makedirs(os.path.dirname(save_path), exist_ok=True)
 
             path = plotting.scatter(df, x, y, title or f"{table}", save_path=Path(save_path))
             return {"saved_to": str(path.resolve()), "points": len(df), "x": x, "y": y}

@@ -28,7 +28,7 @@ def make_mcp_client() -> MCPClient:
     """Start DaMi's MCP server as a child process and connect to it over stdio."""
     # Pass our environment to the child: by default the MCP SDK passes only a few safe variables.
     params = StdioServerParameters(command=sys.executable, args=["-m", "dami.mcp_server.server"], env=dict(os.environ))
-    return MCPClient(lambda: stdio_client(params))
+    return MCPClient(lambda: stdio_client(params), startup_timeout=120)
 
 
 def load_system_prompt(settings: Settings) -> str:

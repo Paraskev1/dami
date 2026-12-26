@@ -106,3 +106,26 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 
 **AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
 > ...
+
+---
+
+## Case 4: Step 2 tools (suggest_k and outlier detection)
+
+**Roles:** Pilot = _who types_ · Scientist = _who predicts and records_
+
+**Prediction (committed before the run):**
+>Περιμένουμε ότι ο DaMi θα καλεί το suggest_k πριν το kmeans μόνο μερικές φορές και όχι κάθε φορά: το docstring του το προτείνει, αλλά το system prompt δεν το επιβάλλει. Στις ερωτήσεις που δεν αναφέρουν ρητά clustering, ή που δίνουν ο ίδιος ο χρήστης τον αριθμό των clusters (Q8), μάλλον θα πάει στο kmeans. Για τα outliers (Q5) περιμένουμε ότι θα διαλέξει ένα από τα δύο νέα εργαλεία και θα φτιάξει plot αλλά πιθανότατα με το προεπιλεγμένο contamination χωρίς να σκεφτεί αν ταιριάζει στον πίνακα. Στον μεγάλο πίνακα sensors αυτό σημαδεύει περίπου 2.000 σημεία, οπότε μπορεί να βγάλει υπερβολικά πολλά outliers. Στην αόριστη ερώτηση Q6 (ύποπτες συναλλαγές) μπορεί να διαλέξει άλλο εργαλείο.
+
+**What we did:**
+- ...
+
+**Evidence:** exam files `runs/exam-step2-....csv`, run ids `...`
+
+**Reflection questions:** (answer the questions of this case from the README)
+1. ...
+
+**Prediction vs. result: what surprised us?**
+> ...
+
+**AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
+> ...

@@ -17,9 +17,9 @@ def register(mcp) -> None:
 
         K-means finds compact, round clusters of similar size. It is fast, also on large tables.
         You must choose the number of clusters yourself (default 3): K-means does not detect it.
-        All numeric columns are used as they are, without scaling, so a column with large values
-        (such as income in EUR) weighs more than a column with small values (such as age).
-
+        All numeric columns are standardized first (mean 0, standard deviation 1), so every column
+        weighs the same. The cluster centres are reported in the original units.
+       
         Args:
             table: Name of the table to cluster (for example "customers").
             n_clusters: Number of clusters to find (default 3).
@@ -33,7 +33,7 @@ def register(mcp) -> None:
             columns = numeric_columns(df)
             out = algorithms.kmeans(df[columns].to_numpy(), n_clusters=n_clusters, random_state=random_state)
             labels = out["labels"]
-            result_id = save_result(df.assign(cluster=labels), table, "kmeans", {"k": n_clusters, "seed": random_state})
+            result_id = save_result(df.assign(cluster=labels), table, "kmeans", {"k": n_clusters, "seed": random_state, "scaled": True})
             return {
                 "result_id": result_id,
                 "algorithm": "K-means",
@@ -77,6 +77,32 @@ def register(mcp) -> None:
                 "clusters": algorithms.cluster_summary(df, columns, labels),
                 "noise_points": noise[columns].round(3).values.tolist(),
                 "parameters": {"eps": eps, "min_samples": min_samples},
-            }
+            }        
         except Exception as e:
             return {"error": f"DBSCAN clustering failed: {e}"}
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
+    def suggest_k(table: str, k_min: int = 2, k_max: int = 10) -> dict:
+        """Suggest how many clusters to use with K-means for a table.
+
+        Call this BEFORE kmeans whenever the user does not say how many clusters they want.
+        It runs K-means for every k from k_min to k_max on the standardized numeric columns and
+        reports the inertia (elbow method: look for the k after which it stops dropping fast) and
+        the silhouette score (higher is better, between -1 and 1). Large tables are sampled.
+
+        Args:
+            table: Name of the table (for example "customers").
+            k_min: Smallest number of clusters to try (default 2).
+            k_max: Largest number of clusters to try (default 10).
+
+        Returns:
+            The inertia and silhouette score for each k, and the k with the best silhouette score (best_k).
+        """
+        try:
+            df = load_table(table)
+            columns = numeric_columns(df)
+            out = algorithms.suggest_k(df[columns].to_numpy(), k_min=k_min, k_max=k_max)
+            out.update({"table": table, "columns": columns, "rows": len(df)})
+            return out
+        except Exception as e:
+            return {"error": f"suggest_k failed: {e}"}

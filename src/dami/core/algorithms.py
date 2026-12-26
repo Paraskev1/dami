@@ -5,6 +5,8 @@ import pandas as pd
 from sklearn.cluster import DBSCAN, KMeans
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
+from sklearn.ensemble import IsolationForest
+from sklearn.neighbors import LocalOutlierFactor
 
 
 def kmeans(data: np.ndarray, n_clusters: int = 3, random_state: int = 42) -> dict:
@@ -42,10 +44,15 @@ def cluster_summary(df: pd.DataFrame, columns: list[str], labels: np.ndarray) ->
 def detect_outliers(data: np.ndarray, method: str = "isolation_forest", contamination: float = 0.01) -> np.ndarray:
     """Return a boolean array: True where a row is an outlier.
 
-    TODO (Step 2): implement at least two methods, for example IsolationForest
-    and LocalOutlierFactor from scikit-learn. Think about scaling!
+    The columns are standardized first, so every column weighs the same.
+    Both methods flag about `contamination` x rows rows as outliers.
     """
-    raise NotImplementedError("detect_outliers is not implemented yet (Step 2).")
+    scaled = StandardScaler().fit_transform(data)
+    if method == "isolation_forest":
+        return IsolationForest(contamination=contamination, random_state=42).fit_predict(scaled) == -1
+    if method == "lof":
+        return LocalOutlierFactor(n_neighbors=20, contamination=contamination).fit_predict(scaled) == -1
+    raise ValueError(f"Unknown method '{method}'. Use 'isolation_forest' or 'lof'.")
 
 def suggest_k(data: np.ndarray, k_min: int = 2, k_max: int = 10, random_state: int = 42, max_rows: int = 20000) -> dict:
     """Try K-means for k_min..k_max on standardized data and score every k."""

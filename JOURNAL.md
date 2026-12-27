@@ -129,3 +129,33 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 
 **AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
 > ...
+
+---
+
+## Case 5: Step 3, recorder fix and mini harness
+
+**Roles:** Pilot = _who types_ · Scientist = _who predicts and records_
+
+**Prediction (committed before the run):**
+> Μετά τη διόρθωση του recorder, στην καρτέλα "Two instruments" του Streamlit οι στήλες "Run recorder" και "Strands" θα δείχνουν ίδιους αριθμούς tokens για κάθε run, και στα runs με πολλές κλήσεις του μοντέλου το άθροισμα θα είναι μεγαλύτερο από τα tokens της τελευταίας κλήσης. Για το mini harness περιμένουμε λιγότερα tokens ανά κλήση από τον DaMi (πολύ μικρότερο system prompt και μόνο 3 εργαλεία αντί για 11), αλλά πιο περιορισμένες δυνατότητες: δεν έχει όριο ιστορικού, hooks, plots ή καταγραφή runs.
+
+**What we did:**
+- Διαβάσαμε τον κώδικα των hooks (recorder, metrics, budget, guards) και του mini_loop.py.
+- Στο recorder.py (συνάρτηση on_end) τα input_tokens και output_tokens αντικαθίσταντο σε κάθε κύκλο αντί να αθροίζονται (= αντί +=). Το επαληθεύσαμε σε παλιό run: στο run 20261220-173611-a988 οι τρεις κλήσεις είχαν 1954 + 2069 + 2539 = 6562 tokens in, ενώ το πεδίο input_tokens του recorder έγραφε 2539.
+- Διορθώσαμε τις δύο γραμμές σε +=. Δεν έχει ακόμη επαληθευτεί σε νέο run.
+- Το exam.py παίρνει τα tokens από το accumulated_usage του Strands και όχι από το πεδίο του recorder, άρα τα tokens του exam δεν επηρεάστηκαν από το λάθος.
+- Υλοποιήσαμε τα 3 TODO του mini_loop.py. Η σύνταξη ελέγχθηκε, αλλά δεν έχει δοκιμαστεί με εγκέφαλο.
+- Δεν έχουμε εγκαταστήσει Docker, άρα δεν έχουμε δει Grafana και Langfuse.
+
+**Evidence:** `evidence/step3/20261220-173611-a988.jsonl`
+
+**Reflection questions:** (answer the questions of this case from the README)
+1. (Q4) Τα hooks μπαίνουν στον agent στο src/dami/agent.py: η build_agent() φτιάχνει τη λίστα hooks = [recorder, VictoriaMetricsHook] και προσθέτει τα extra_hooks, και μετά περνά τη λίστα στο Agent(hooks=hooks). Κάθε hook έχει μέθοδο register_hooks που δηλώνει σε ποια γεγονότα αντιδρά (π.χ. BeforeInvocationEvent, BeforeToolCallEvent). Το ToolBudget θα το περνούσαμε στο extra_hooks ή θα το προσθέταμε στη λίστα hooks της build_agent().
+2. (Q5) Ο recorder κρατούσε μόνο τα tokens της τελευταίας κλήσης του μοντέλου, ενώ το Grafana παίρνει ένα δείγμα ανά κλήση και τα αθροίζει. Σε κάθε κλήση το μοντέλο ξαναπαίρνει όλο το περιεχόμενο (system prompt, schemas εργαλείων, ιστορικό), άρα το σύνολο είναι πολύ μεγαλύτερο από την τελευταία κλήση (π.χ. 24,208 έναντι 4,487 tokens στο run 20261220-192612-7630).
+3. (Q1-Q3, Q6) Εκκρεμούν: χρειάζονται εγκέφαλο, Docker και δοκιμή του mini harness.
+
+**Prediction vs. result: what surprised us?**
+> ...
+
+**AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
+> Ο βοηθός είχε υποθέσει ότι τα tokens του exam προέρχονται από το πεδίο του recorder που είχε το λάθος. Το διαψεύσαμε διαβάζοντας το exam.py, που χρησιμοποιεί το accumulated_usage του Strands.

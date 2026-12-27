@@ -12,6 +12,55 @@ WRITES_RESULT = ToolAnnotations(read_only_hint=False, destructive_hint=False, id
 
 def register(mcp) -> None:
     @mcp.tool(annotations=WRITES_RESULT)
+    def suggest_k(table: str, max_k: int = 10, sample_rows: int = 5000) -> dict:
+        """Estimate a candidate cluster count k for K-means using inertia (elbow heuristic).
+
+        Call this before kmeans when the user does not specify an exact number of clusters.
+        Does not generate a plot.
+
+        Args:
+            table: Name of the table to evaluate (for example "customers").
+            max_k: Maximum number of clusters to test (clamped to available rows).
+            sample_rows: Maximum rows sampled for speed on large tables.
+
+        Returns:
+            Dictionary with suggested_k, k_values, inertias, and rows_evaluated.
+        """
+        try:
+            df = load_table(table)
+            columns = numeric_columns(df)
+            if not columns:
+                return {"error": f"No numeric columns found in table '{table}'."}
+
+            data = df[columns].dropna()
+            if len(data) < 3:
+                return {"error": f"Not enough non-null rows in '{table}' to suggest k."}
+
+            if len(data) > sample_rows:
+                data = data.sample(n=sample_rows, random_state=42)
+
+            scaled = StandardScaler().fit_transform(data.to_numpy())
+            upper_k = min(max_k, len(data) - 1, 10)
+            if upper_k < 2:
+                return {"suggested_k": 2, "k_values": [1], "inertias": [], "rows_evaluated": len(data)}
+
+            k_values = list(range(1, upper_k + 1))
+            inertias = [
+                float(algorithms.kmeans(scaled, n_clusters=k)["inertia"])
+                for k in k_values
+            ]
+            suggested_k = _elbow_suggestion(inertias, k_values)
+
+            return {
+                "suggested_k": suggested_k,
+                "k_values": k_values,
+                "inertias": [round(v, 2) for v in inertias],
+                "rows_evaluated": len(data),
+                "scaled": True,
+            }
+        except Exception as e:
+            return {"error": f"Suggesting k failed: {e}"}
+
     def kmeans(table: str, n_clusters: int = 3, random_state: int = 42) -> dict:
         """Group the rows of a table into clusters with the K-means algorithm.
 

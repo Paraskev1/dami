@@ -1,6 +1,6 @@
 # Our DaMi case journal
 
-Team: _name 1_, _name 2_
+Team: Paraskevi Polyzou, Christina Tokamani
 
 Rules: one section per case. Every claim points to evidence: a run id from `runs/`, an exam
 summary file, a Grafana screenshot or a Langfuse trace. Write your prediction (and commit it)

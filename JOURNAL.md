@@ -1,47 +1,10 @@
 # Our DaMi case journal
 
-Team: Paraskevi Polyzou, Christina Tokamani
+Team: Christina Tokamani, Paraskevi Polyzou
 
 Rules: one section per case. Every claim points to evidence: a run id from `runs/`, an exam
 summary file, a Grafana screenshot or a Langfuse trace. Write your prediction (and commit it)
 BEFORE you run the experiment.
-
----
-
-## Case N: <title>
-
-**Roles:** Pilot = _who types_ · Scientist = _who predicts and records_
-
-**Prediction (committed before the run):**
-> ...
-
-**What we did:**
-- ...
-
-**Evidence:** run ids `...`, exam file `runs/exam-....csv`, screenshot `...`
-
-**Reflection questions:** (answer the questions of this case from the README)
-1. ...
-2. ...
-
-**Prediction vs. result: what surprised us?**
-> ...
-
-**AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
-> ...
-
-
-
-
-# Our DaMi case journal
-
-Team: Paraskevi Polyzou, Christina Tokamani
-
-Rules: one section per case. Every claim points to evidence: a run id from `runs/`, an exam
-summary file, a Grafana screenshot or a Langfuse trace. Write your prediction (and commit it)
-BEFORE you run the experiment.
-
----
 
 ## Case 1: Hello DaMi, System Awareness & Memory Probe (Step 1)
 
@@ -127,4 +90,4 @@ BEFORE you run the experiment.
 > Το ότι το ίδιο το `DaMi` στο chat (Case 1) επαναλάμβανε με αυτοπεποίθηση το ψευδές docstring του `kmeans` περί αυτόματου `k`, ενώ στον κώδικα ήταν σταθερό `n_clusters=3`.
 
 **AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
-> Υπέθεσε ότι ένα νέο module εργαλείων θα εμφανιστεί άμεσα με επανεκκίνηση/επανασύνδεση χωρίς έλεγχο της ρητής εγγραφής (`register`) και του import path του server — το διαπιστώσαμε όταν ο μετρητής παρέμεινε στα 11 tools.
+> Υπέθεσε ότι ένα νέο module εργαλείων θα εμφανιστεί άμεσα με επανεκκίνηση/επανασύνδεση χωρίς έλεγχο της ρητής εγγραφής (`register`) και του import path του server - το διαπιστώσαμε όταν ο μετρητής παρέμεινε στα 11 tools.

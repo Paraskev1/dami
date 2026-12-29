@@ -307,6 +307,42 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 > ολοκληρωμένες απαντήσεις και μικρότερο χρόνο απόκρισης.
 > Ωστόσο, ενδέχεται να μειωθεί η ποιότητα επιλογής
 > των κατάλληλων εργαλείων.
+#### Results: Thinking enabled vs disabled
+
+| Metric | Thinking enabled | Thinking disabled |
+|---|---:|---:|
+| Correct answers | 2 | 2 |
+| Partly correct answers | 3 | 1 |
+| Incorrect answers | 3 | 5 |
+| Average latency (s) | 25.9 | 6.9 |
+| Average tool calls | 3.6 | 2.6 |
+| Average tokens | 15,273 | 12,654 |
+| MaxTokensReachedException | 5 | 5 |
+
+My prediction was partially confirmed. Disabling thinking
+reduced the average response time by approximately 73%
+and reduced token usage. However, the number of token
+limit exceptions remained the same.
+
+The quality of the answers decreased, and DaMi did not
+use suggest_k in any of the exam questions.
+
+Therefore, disabling thinking did not solve the original
+problem. Although the agent became faster, it performed
+worse overall.
+
+Since only one exam was conducted for each configuration,
+we cannot draw definitive conclusions about the cause
+of the token limit exceptions.
+
+We decided to keep thinking enabled for the following steps.
+
+#### Evidence
+
+- evidence/case4/exam-step2-nothink-20261229-135221.csv
+- evidence/case4/exam-step2-nothink-20261229-135221.md
+- evidence/case4/step2_nothink_answers.pdf
+- evidence/case4/step2_nothink_grades.png
 
 ---
 

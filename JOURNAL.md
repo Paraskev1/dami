@@ -354,22 +354,190 @@ We decided to keep thinking enabled for the following steps.
 > Μετά τη διόρθωση του recorder, στην καρτέλα "Two instruments" του Streamlit οι στήλες "Run recorder" και "Strands" θα δείχνουν ίδιους αριθμούς tokens για κάθε run, και στα runs με πολλές κλήσεις του μοντέλου το άθροισμα θα είναι μεγαλύτερο από τα tokens της τελευταίας κλήσης. Για το mini harness περιμένουμε λιγότερα tokens ανά κλήση από τον DaMi (πολύ μικρότερο system prompt και μόνο 3 εργαλεία αντί για 11), αλλά πιο περιορισμένες δυνατότητες: δεν έχει όριο ιστορικού, hooks, plots ή καταγραφή runs.
 
 **What we did:**
+
 - Διαβάσαμε τον κώδικα των hooks (recorder, metrics, budget, guards) και του mini_loop.py.
 - Στο recorder.py (συνάρτηση on_end) τα input_tokens και output_tokens αντικαθίσταντο σε κάθε κύκλο αντί να αθροίζονται (= αντί +=). Το επαληθεύσαμε σε παλιό run: στο run 20261220-173611-a988 οι τρεις κλήσεις είχαν 1954 + 2069 + 2539 = 6562 tokens in, ενώ το πεδίο input_tokens του recorder έγραφε 2539.
-- Διορθώσαμε τις δύο γραμμές σε +=. Δεν έχει ακόμη επαληθευτεί σε νέο run.
+- Διορθώσαμε τις δύο γραμμές σε +=.
 - Το exam.py παίρνει τα tokens από το accumulated_usage του Strands και όχι από το πεδίο του recorder, άρα τα tokens του exam δεν επηρεάστηκαν από το λάθος.
-- Υλοποιήσαμε τα 3 TODO του mini_loop.py. Η σύνταξη ελέγχθηκε, αλλά δεν έχει δοκιμαστεί με εγκέφαλο.
-- Δεν έχουμε εγκαταστήσει Docker, άρα δεν έχουμε δει Grafana και Langfuse.
+- Υλοποιήσαμε τα 3 TODO του mini_loop.py: αποθήκευση της απάντησης του μοντέλου στο ιστορικό, τερματισμός όταν δεν υπάρχουν tool calls, εκτέλεση των εργαλείων και επιστροφή των αποτελεσμάτων στο μοντέλο.
+- Δοκιμάσαμε το mini harness και τον κανονικό DaMi με τις ερωτήσεις Q1 και Q2 του exam.
+- Επαληθεύσαμε τη διόρθωση του recorder μέσω του JSONL αρχείου και της καρτέλας Two instruments.
+- Δεν εγκαταστήσαμε Docker. Σύμφωνα με τις οδηγίες της εργασίας, παραλείψαμε τις πρακτικές δοκιμές με Grafana και Langfuse, αλλά μελετήσαμε τον αντίστοιχο κώδικα στα metrics.py και telemetry.py.
 
-**Evidence:** `evidence/step3/20261220-173611-a988.jsonl`
+### Experiment 1: Recorder validation
 
-**Reflection questions:** (answer the questions of this case from the README)
-1. (Q4) Τα hooks μπαίνουν στον agent στο src/dami/agent.py: η build_agent() φτιάχνει τη λίστα hooks = [recorder, VictoriaMetricsHook] και προσθέτει τα extra_hooks, και μετά περνά τη λίστα στο Agent(hooks=hooks). Κάθε hook έχει μέθοδο register_hooks που δηλώνει σε ποια γεγονότα αντιδρά (π.χ. BeforeInvocationEvent, BeforeToolCallEvent). Το ToolBudget θα το περνούσαμε στο extra_hooks ή θα το προσθέταμε στη λίστα hooks της build_agent().
-2. (Q5) Ο recorder κρατούσε μόνο τα tokens της τελευταίας κλήσης του μοντέλου, ενώ το Grafana παίρνει ένα δείγμα ανά κλήση και τα αθροίζει. Σε κάθε κλήση το μοντέλο ξαναπαίρνει όλο το περιεχόμενο (system prompt, schemas εργαλείων, ιστορικό), άρα το σύνολο είναι πολύ μεγαλύτερο από την τελευταία κλήση (π.χ. 24,208 έναντι 4,487 tokens στο run 20261220-192612-7630).
-3. (Q1-Q3, Q6) Εκκρεμούν: χρειάζονται εγκέφαλο, Docker και δοκιμή του mini harness.
+Στο run 20261229-141101-1bb5 καταγράφηκαν δύο κλήσεις του μοντέλου:
+
+| Metric | Call 1 | Call 2 | Total |
+|---|---:|---:|---:|
+| Input tokens | 2902 | 3372 | 6274 |
+| Output tokens | 88 | 360 | 448 |
+| Total tokens | 2990 | 3732 | 6722 |
+
+Με τον προηγούμενο κώδικα θα καταγράφονταν μόνο 3732 tokens αντί για 6722, δηλαδή περίπου 44.5% λιγότερα.
+
+Πραγματοποιήσαμε επίσης μια νέα εκτέλεση της Q1 στο Streamlit και συγκρίναμε τους δύο μηχανισμούς καταμέτρησης στην καρτέλα Two instruments.
+
+| Metric | Run recorder | Strands |
+|---|---:|---:|
+| Model calls | 2 | 2 |
+| Input tokens | 6274 | 6274 |
+| Output tokens | 414 | 414 |
+| Tool calls with an error | 0 | 0 |
+
+Οι μετρήσεις συμφωνούν πλήρως στη συγκεκριμένη εκτέλεση.
+
+### Experiment 2: Mini harness vs Strands
+
+Χρησιμοποιήσαμε το ίδιο τοπικό μοντέλο qwen3.5:9b μέσω Ollama, με context length 4096.
+
+#### Q1: Which tables do we have, and how many rows does each one have?
+
+| Metric | Mini | Strands |
+|---|---:|---:|
+| Model calls | 3 | 2 |
+| Tool calls | 6 | 1 |
+| Input tokens | 1746 | 6274 |
+| Output tokens | 213 | 448 |
+| Total tokens | 1959 | 6722 |
+| Correctness | Yes | Yes |
+Ο Mini χρησιμοποίησε το list_tables και στη συνέχεια το count_rows για κάθε έναν από τους πέντε πίνακες. Ο Strands χρησιμοποίησε μόνο το list_tables, το οποίο επιστρέφει ήδη τον αριθμό γραμμών και πρόσθετες πληροφορίες.
+Παρόλο που ο Mini έκανε περισσότερες κλήσεις εργαλείων, κατανάλωσε περίπου 70.9% λιγότερα tokens.
+
+#### Q2: Segment our customers. How many segments are there, and what are they?
+
+| Metric | Mini | Strands |
+|---|---:|---:|
+| Model calls | 3 | Not available |
+| Tool calls | 2 | 3 |
+| Input tokens | 1653 | Not available |
+| Output tokens | 94 | Not available |
+| Total tokens | 1747 | Not available |
+| MaxTokensReachedException | No | Yes |
+| Correctness | Partly | No |
+
+Ο Mini χρησιμοποίησε το list_tables και το kmeans_sizes με n_clusters=5. Επέστρεψε τα μεγέθη των πέντε clusters, αλλά δεν αιτιολόγησε την επιλογή του k ούτε περιέγραψε τα χαρακτηριστικά των ομάδων.
+Ο Strands χρησιμοποίησε τα get_workspace_paths, list_tables και describe_table, αλλά σταμάτησε με MaxTokensReachedException πριν πραγματοποιήσει clustering.
+
+#### Limitations of the comparison
+
+Οι δύο harnesses δεν έχουν ακριβώς τις ίδιες ρυθμίσεις:
+
+- Mini: 3 εργαλεία, μικρό system prompt,
+  thinking=False, temperature=0.2.
+- Strands: 14 εργαλεία, μεγαλύτερο system prompt,
+  thinking=True, temperature=0.7.
+Επομένως, δεν μπορούμε να αποδώσουμε τη διαφορά στην κατανάλωση tokens αποκλειστικά στην υλοποίηση του harness. Επίσης, οι μεμονωμένες εκτελέσεις δεν αποδεικνύουν την ακριβή αιτία του MaxTokensReachedException.
+
+**Evidence:**
+
+- evidence/step3/20261220-173611-a988.jsonl
+- evidence/case5/20261229-141101-1bb5.jsonl
+- evidence/case5/mini_q1.png
+- evidence/case5/strands_q1.png
+- evidence/case5/mini_q2.png
+- evidence/case5/strands_q2_error.png
+- evidence/case5/recorder_validation.png
+
+**Reflection questions:**
+
+### Q1. What is the Grafana UI displaying?
+
+Το Grafana παρουσιάζει αριθμητικές μετρήσεις που αποστέλλονται στη VictoriaMetrics μέσω του VictoriaMetricsHook. Από τον κώδικα του metrics.py είδαμε ότι καταγράφονται η διάρκεια των κλήσεων μοντέλου και εργαλείων, τα input/output tokens, ο αριθμός κλήσεων, η συνολική διάρκεια κάθε run, το context limit και οι λόγοι τερματισμού του μοντέλου.
+Αυτές οι πληροφορίες βοηθούν στον εντοπισμό καθυστερήσεων, αυξημένης κατανάλωσης tokens και προβλημάτων απόδοσης. Δεν παρατηρήσαμε το πραγματικό dashboard λόγω απουσίας Docker.
+
+### Q2. What is the Langfuse UI displaying?
+
+Το Langfuse παρουσιάζει αναλυτικά traces των εκτελέσεων. Κάθε trace περιλαμβάνει spans για τις επιμέρους κλήσεις του μοντέλου και των εργαλείων.
+Στο telemetry.py είδαμε ότι χρησιμοποιείται OpenTelemetry για την αποστολή των traces στο Langfuse. Η αναλυτική παρακολούθηση βοηθά να κατανοήσουμε την ακολουθία ενεργειών του agent, να εντοπίσουμε αποτυχημένες κλήσεις και να εξετάσουμε τις εισόδους και εξόδους του μοντέλου.
+
+Δεν πραγματοποιήσαμε πραγματική παρατήρηση των traces.
+
+### Q3. How many times is the system prompt included?
+
+Το system prompt περιλαμβάνεται στο context κάθε κλήσης του LLM. Επομένως, εάν μία ερώτηση απαιτήσει τρεις κλήσεις του μοντέλου, το system prompt περιλαμβάνεται και στις τρεις.
+Καθώς προστίθενται νέα μηνύματα και αποτελέσματα εργαλείων, αυξάνεται το μέγεθος του context, έως ότου εφαρμοστεί κάποιος περιορισμός ιστορικού ή context length.
+Ο DaMi χρησιμοποιεί SlidingWindowConversationManager με window_size=8. Η εξήγησή μας βασίζεται στη μελέτη του κώδικα και όχι στην παρατήρηση πραγματικών Langfuse traces.
+
+### Q4. How are hooks plugged into DaMi?
+
+Τα hooks μπαίνουν στον agent στο src/dami/agent.py: η build_agent() φτιάχνει τη λίστα hooks = [recorder, VictoriaMetricsHook] και προσθέτει τα extra_hooks, και μετά περνά τη λίστα στο Agent(hooks=hooks).
+Κάθε hook έχει μέθοδο register_hooks που δηλώνει σε ποια γεγονότα αντιδρά.
+Για παράδειγμα, ο RunRecorder χρησιμοποιεί τα BeforeInvocationEvent, AfterToolCallEvent και AfterInvocationEvent.
+Το ToolBudget θα το περνούσαμε στο extra_hooks ή θα το προσθέταμε στη λίστα hooks της build_agent().
+
+### Q5. Why was the recorder computing fewer tokens?
+
+Ο recorder κρατούσε μόνο τα tokens της τελευταίας κλήσης του μοντέλου, ενώ η VictoriaMetrics καταγράφει ένα δείγμα ανά κλήση.
+Σε κάθε κλήση το μοντέλο ξαναπαίρνει το system prompt, τα schemas εργαλείων και το διαθέσιμο ιστορικό. Άρα το σύνολο των tokens μπορεί να είναι πολύ μεγαλύτερο από τα tokens της τελευταίας κλήσης.
+Διορθώσαμε την αντικατάσταση των τιμών μετατρέποντας το = σε += και επαληθεύσαμε τη σωστή άθροιση με το JSONL αρχείο και την καρτέλα Two instruments.
+Δεν πραγματοποιήθηκε ανεξάρτητη σύγκριση με Grafana και Langfuse.
+
+### Q6. How does the mini harness compare against Strands?
+
+Ο Mini υλοποιεί τον βασικό βρόχο ενός agent: καλεί το μοντέλο, εκτελεί τα εργαλεία, επιστρέφει τα αποτελέσματα και επαναλαμβάνει μέχρι να λάβει τελική απάντηση ή να φτάσει το όριο των 8 βημάτων.
+Δεν διαθέτει διαχείριση ιστορικού αντίστοιχη με εκείνη του Strands, hooks, plots ή καταγραφή runs.
+Ο Strands προσφέρει περισσότερες δυνατότητες και εργαλεία, διαχείριση ιστορικού, observability και μηχανισμούς επεκτασιμότητας.
+Στην Q1 ο Mini ήταν σημαντικά οικονομικότερος σε tokens, παρόλο που χρειάστηκε περισσότερες κλήσεις εργαλείων. Στην Q2 ολοκλήρωσε την εκτέλεση, αλλά έδωσε ελλιπή απάντηση, ενώ ο Strands σταμάτησε λόγω token limit.
+Καταλάβαμε ότι ένας πιο σύνθετος harness δεν εγγυάται πάντοτε καλύτερα αποτελέσματα, ιδιαίτερα όταν υπάρχουν περιορισμένοι υπολογιστικοί πόροι. Η επιλογή harness εξαρτάται από τις απαιτήσεις της εφαρμογής και τους διαθέσιμους πόρους.
 
 **Prediction vs. result: what surprised us?**
-> ...
+
+> Η πρόβλεψη για τον recorder επιβεβαιώθηκε στις δοκιμές μας. Μετά τη διόρθωση, οι μετρήσεις συμφωνούν με τα αντίστοιχα αθροίσματα των επιμέρους κλήσεων και με τις μετρήσεις του Strands στο UI.
+> Επιβεβαιώθηκε επίσης η πρόβλεψη για τη μικρότερη κατανάλωση tokens του Mini και τις περιορισμένες δυνατότητές του.
+> Αυτό που μας εξέπληξε ήταν ότι ο Mini κατάφερε να εκτελέσει clustering στην Q2, ενώ ο πιο εξελιγμένος Strands δεν ολοκλήρωσε την ανάλυση λόγω MaxTokensReachedException.
+> Ωστόσο, λόγω των διαφορετικών εργαλείων και ρυθμίσεων των δύο harnesses, δεν μπορούμε να αποδώσουμε τα αποτελέσματα αποκλειστικά στην αρχιτεκτονική τους.
 
 **AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
 > Ο βοηθός είχε υποθέσει ότι τα tokens του exam προέρχονται από το πεδίο του recorder που είχε το λάθος. Το διαψεύσαμε διαβάζοντας το exam.py, που χρησιμοποιεί το accumulated_usage του Strands.
+
+### Experiment 3: Step 3 Exam
+
+Επαναλάβαμε τις ίδιες 8 ερωτήσεις του exam, με το ίδιο
+μοντέλο και τις ίδιες ρυθμίσεις όπως στο Step 2
+(qwen3.5:9b, thinking=True, temperature=0.7, context=4096).
+
+| Metric | Baseline | Step 2 | Step 3 |
+|---|---:|---:|---:|
+| Yes | 3 | 2 | 2 |
+| Partly | 3 | 3 | 4 |
+| No | 2 | 3 | 2 |
+| Average latency (s) | 45.4 | 25.9 | 19.7 |
+| Average tool calls | 4.9 | 3.6 | 3.6 |
+| MaxTokensReachedException | 1 | 5 | 6 |
+
+#### Step 3 grades
+
+| Question | Grade |
+|---|---|
+| Q1 | Yes |
+| Q2 | No |
+| Q3 | Partly |
+| Q4 | No |
+| Q5 | Partly |
+| Q6 | Partly |
+| Q7 | Yes |
+| Q8 | Partly |
+
+#### Observations
+
+- Η Q8 βελτιώθηκε από No σε Partly, καθώς δημιουργήθηκε
+  διάγραμμα με 5 clusters, αλλά δεν υπολογίστηκε στην
+  τελική απάντηση το ζητούμενο μέσο εισόδημα.
+- Η μέση διάρκεια μειώθηκε από 25.9 σε 19.7 δευτερόλεπτα.
+- Η μέση κατανάλωση tokens αυξήθηκε από 15273 σε 15917.
+- Ο αριθμός των token limit exceptions αυξήθηκε από 5 σε 6.
+- Ο αριθμός των σωστών απαντήσεων παρέμεινε σταθερός.
+- Δεν μπορούμε να αποδώσουμε τις διαφορές στη διόρθωση
+  του recorder, καθώς αυτή αφορά την καταγραφή των
+  μετρήσεων και όχι τη συμπεριφορά του agent.
+- Η μεταβλητότητα των απαντήσεων του μοντέλου μπορεί
+  να εξηγεί μέρος των διαφορών.
+- Το πρόβλημα του token limit παραμένει ανοιχτό.
+
+#### Exam evidence
+
+- evidence/case5/exam-step3-20261229-143058.csv
+- evidence/case5/exam-step3-20261229-143058.md
+- evidence/case5/step3_answers.pdf
+- evidence/case5/step3_grades.png

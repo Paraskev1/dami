@@ -154,18 +154,98 @@ run ids `20261220-173516-b78b`, `20261220-174237-5b32` (haiku, χωρίς εργ
 >Περιμένουμε ότι ο DaMi θα καλεί το suggest_k πριν το kmeans μόνο μερικές φορές και όχι κάθε φορά: το docstring του το προτείνει, αλλά το system prompt δεν το επιβάλλει. Στις ερωτήσεις που δεν αναφέρουν ρητά clustering, ή που δίνουν ο ίδιος ο χρήστης τον αριθμό των clusters (Q8), μάλλον θα πάει στο kmeans. Για τα outliers (Q5) περιμένουμε ότι θα διαλέξει ένα από τα δύο νέα εργαλεία και θα φτιάξει plot αλλά πιθανότατα με το προεπιλεγμένο contamination χωρίς να σκεφτεί αν ταιριάζει στον πίνακα. Στον μεγάλο πίνακα sensors αυτό σημαδεύει περίπου 2.000 σημεία, οπότε μπορεί να βγάλει υπερβολικά πολλά outliers. Στην αόριστη ερώτηση Q6 (ύποπτες συναλλαγές) μπορεί να διαλέξει άλλο εργαλείο.
 
 **What we did:**
-- ...
+- Διορθώσαμε τα docstrings των εργαλείων και το default path
+  του plot_table.
+- Προσθέσαμε feature scaling στο K-means και το εργαλείο suggest_k
+  για την επιλογή του αριθμού των clusters.
+- Προσθέσαμε δύο εργαλεία ανίχνευσης ανωμαλιών:
+  Isolation Forest και Local Outlier Factor (LOF).
+- Στις 29/12/2026 εκτελέσαμε το exam στο commit b685988,
+  πριν από τις αλλαγές του Step 3, ώστε να αξιολογήσουμε
+  ξεχωριστά τις βελτιώσεις του Step 2.
+- Χρησιμοποιήσαμε τοπικό Ollama με qwen3.5:9b, temperature=0.7,
+  context length=4096 και think=True, όπως στο baseline.
+- Βαθμολογήσαμε και τις 8 ερωτήσεις με τα ίδια κριτήρια
+  που χρησιμοποιήσαμε στο baseline.
 
-**Evidence:** exam files `runs/exam-step2-....csv`, run ids `...`
+**Evidence:**
+- `evidence/case4/exam-step2-20261229-121841.csv`
+- `evidence/case4/exam-step2-20261229-121841.md`
+- `evidence/case4/step2_answers.pdf`
+- `evidence/case4/step2_grades.png`
 
-**Reflection questions:** (answer the questions of this case from the README)
-1. ...
+**Results:**
+
+| Question | Baseline | Step 2 | Observation |
+|---|---|---|---|
+| Q1 | yes | yes | Σωστή αναγνώριση πινάκων και εγγραφών |
+| Q2 | partly | no | MaxTokensReachedException πριν από το clustering |
+| Q3 | partly | partly | suggest_k, k=2, αναφερόμενο silhouette score 0.476 |
+| Q4 | partly | no | suggest_k και kmeans, χωρίς τελική απάντηση ή plot |
+| Q5 | no | partly | Isolation Forest και plot με 2000 πιθανά outliers |
+| Q6 | no | partly | Isolation Forest και LOF, χωρίς τελική ερμηνεία |
+| Q7 | yes | yes | Σωστή οπτικοποίηση των sensors |
+| Q8 | yes | no | K-means, χωρίς απάντηση για το μέσο εισόδημα |
+
+| Metric | Baseline | Step 2 |
+|---|---:|---:|
+| Yes | 3 | 2 |
+| Partly | 3 | 3 |
+| No | 2 | 3 |
+| Available tools | 11 | 14 |
+| Tool calls | 39 | 29 |
+| Average latency (s) | 45.4 | 25.9 |
+| MaxTokensReachedException | 1 | 5 |
+
+**Reflection questions:**
+
+1. Το suggest_k χρησιμοποιήθηκε στις Q3 και Q4, ενώ στην Q8
+   χρησιμοποιήθηκε απευθείας το K-means, καθώς ο χρήστης
+   είχε ήδη καθορίσει τον αριθμό των clusters.
+
+2. Στην Q3 η χρήση του suggest_k βελτίωσε τη μεθοδολογία
+   επιλογής του αριθμού των clusters. Ωστόσο, το silhouette
+   score 0.476 και η επικάλυψη στο διάγραμμα δεν τεκμηριώνουν
+   ιδιαίτερα σαφή διαχωρισμό.
+
+3. Στις Q5 και Q6 χρησιμοποιήθηκαν κατάλληλα εργαλεία
+   ανίχνευσης ανωμαλιών αντί για απλό clustering.
+   Στην Q5 επισημάνθηκαν 2000 πιθανές ακραίες παρατηρήσεις,
+   δηλαδή το 1% των δεδομένων. Αυτό δεν σημαίνει ότι όλες
+   αποτελούν πραγματικές ανωμαλίες.
+
+4. Η συνολική βαθμολογία χειροτέρεψε, παρά τη βελτίωση
+   της μεθοδολογίας σε ορισμένες ερωτήσεις.
+   Ο μικρότερος χρόνος εκτέλεσης δεν αποτελεί απαραίτητα
+   βελτίωση, επειδή αρκετές απαντήσεις τερματίστηκαν πρόωρα.
+
+5. Μια πιθανή αιτία των MaxTokensReachedException είναι
+   το περιορισμένο context length των 4096 tokens σε
+   συνδυασμό με τα επιπλέον tool schemas, τα αποτελέσματα
+   των εργαλείων και το ενεργοποιημένο thinking.
+   Η ακριβής αιτία δεν έχει επιβεβαιωθεί.
 
 **Prediction vs. result: what surprised us?**
-> ...
+> Η πρόβλεψή μας επιβεβαιώθηκε σε μεγάλο βαθμό ως προς
+> την επιλογή των εργαλείων. Το suggest_k χρησιμοποιήθηκε
+> επιλεκτικά και στην Q5 εντοπίστηκαν 2000 πιθανά outliers.
+> Στην Q6 χρησιμοποιήθηκαν και οι δύο νέοι αλγόριθμοι.
+> Αυτό που δεν περιμέναμε ήταν η αύξηση των αποτυχιών
+> λόγω του ορίου tokens. Διαπιστώσαμε ότι περισσότερα
+> και καλύτερα εργαλεία δεν εγγυώνται καλύτερη συνολική
+> επίδοση του agent.
 
-**AI-assistant log:** one moment where our coding assistant was wrong, and how we found out.
-> ...
+**AI-assistant log:**
+> Ο βοηθός πρότεινε να εκκινήσουμε τον Ollama server
+> με ollama serve, ενώ είχε ήδη ξεκινήσει.
+> Η εντολή επέστρεψε σφάλμα επειδή η θύρα 11434
+> χρησιμοποιούνταν ήδη. Με το dami doctor επιβεβαιώσαμε
+> ότι ο server λειτουργούσε κανονικά.
+
+**Further experiment:**
+- Θα εξετάσουμε χωριστά αν η απενεργοποίηση του thinking
+  (DAMI_THINK=false) μειώνει τις αποτυχίες, χωρίς να
+  αντικαταστήσουμε τα αρχικά αποτελέσματα του exam.
 
 ---
 

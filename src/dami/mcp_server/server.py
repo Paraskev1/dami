@@ -9,7 +9,7 @@ You can also start it alone and test the tools without any LLM:
 from mcp.server.mcpserver import MCPServer
 
 from dami.mcp_server.safety import limit_memory
-from dami.mcp_server.tools import clustering_tools, data_tools, misc_tools, plot_tools
+from dami.mcp_server.tools import clustering_tools, data_tools, misc_tools, outlier_tools, plot_tools
 
 limit_memory()  # protects your laptop: see safety.py
 
@@ -19,6 +19,7 @@ data_tools.register(mcp)
 clustering_tools.register(mcp)
 plot_tools.register(mcp)
 misc_tools.register(mcp)
+outlier_tools.register(mcp)
 
 
 def main() -> None:

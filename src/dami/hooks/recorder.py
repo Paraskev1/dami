@@ -93,8 +93,8 @@ class RunRecorder(HookProvider):
         input_tokens = output_tokens = 0
         for cycle in invocation.cycles if invocation else []:
             calls.append({"input_tokens": cycle.usage.get("inputTokens", 0), "output_tokens": cycle.usage.get("outputTokens", 0)})
-            input_tokens = cycle.usage.get("inputTokens", 0)
-            output_tokens = cycle.usage.get("outputTokens", 0)
+            input_tokens += cycle.usage.get("inputTokens", 0)
+            output_tokens += cycle.usage.get("outputTokens", 0)
 
         answer = ""
         if event.result is not None:

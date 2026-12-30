@@ -79,16 +79,26 @@ def run(question: str, max_steps: int = 8, verbose: bool = True) -> str:
         if verbose:
             print(f"--- step {step}: prompt tokens={response.prompt_eval_count}, output tokens={response.eval_count}")
 
-        # TODO 1: add the model's message to `messages` (the history).
-        
-        # TODO 2: if the model did NOT ask for tools (message.tool_calls is empty), return message.content.
+        # TODO 1: the model's message goes into the history
+        messages.append(message)
 
-        # TODO 3: for each call in message.tool_calls:
-        #           - find the Python function in TOOLS by call.function.name
-        #           - call it with **call.function.arguments
-        #           - if it fails, do not crash: give the error text to the model instead
-        #           - append {"role": "tool", "tool_name": <name>, "content": <result text>} to messages
-        #           - print the call and the first 200 characters of the result (when verbose)
-        raise NotImplementedError("Finish the loop: see TODO 1-3 in src/dami/harness/mini_loop.py")
+        # TODO 2: no tool calls means the model gave its final answer
+        if not message.tool_calls:
+            return message.content or ""
+
+        # TODO 3: run every tool the model asked for and give the results back
+        for call in message.tool_calls:
+            name = call.function.name
+            arguments = call.function.arguments
+            try:
+                function = TOOLS.get(name)
+                if function is None:
+                    raise KeyError(f"Unknown tool '{name}'. Available tools: {sorted(TOOLS)}")
+                result = str(function(**arguments))
+            except Exception as e:  # noqa: BLE001 - the model gets the error text instead of a crash
+                result = f"Tool error: {type(e).__name__}: {e}"
+            if verbose:
+                print(f"   tool {name}({arguments}) -> {result[:200]}")
+            messages.append({"role": "tool", "tool_name": name, "content": result})
 
     return "I stopped because I reached the step limit."

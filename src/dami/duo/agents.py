@@ -39,6 +39,7 @@ of steps. Allowed steps (all parameters are optional unless the step needs them)
 - swap_columns_where(column, other_column, machine): swap the two values where column > other_column
 - clip(column, low, high)
 - drop_rows_where(column, only_below, only_above, machine)
+- fill_missing_by_machine(column, method = median | mean): fill missing values using stats of each machine
 Order matters. When you are done, answer in exactly this format: one step per line, parameters as name=value.
 PLAN:
 1. step_name(parameter=value, parameter=value)

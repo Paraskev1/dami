@@ -12,6 +12,7 @@ import sys
 from mcp import StdioServerParameters, stdio_client
 from strands import Agent
 from strands.agent.conversation_manager import SlidingWindowConversationManager
+from strands.vended_plugins.skills import AgentSkills
 from strands.tools.mcp import MCPClient
 
 from dami.config import Settings, get_settings
@@ -44,6 +45,8 @@ def build_agent(settings: Settings | None = None, *, session: str = "chat", extr
     recorder = RunRecorder(s.runs_dir, session=session)
     hooks = [recorder, VictoriaMetricsHook(s, session=session)]
     hooks += list(extra_hooks or [])
+
+    AgentSkills(skills=["./skills/"])
 
     agent = Agent(
         name="DaMi",

@@ -20,3 +20,9 @@
   question: Plot the sensors table.
 - id: Q8
   question: Cluster the customers with 5 clusters, then tell me the average income of the richest cluster.
+- id: Q9
+  question: "Audit the sensors table for unusual readings: check whether extreme values form tiny clusters or isolated outliers, compare two outlier detection methods, plot them, and report exact flagged counts and shares."
+- id: Q10
+  question: "Segment the customers table while paying attention to the different column scales (age vs annual_income_eur). Justify your choice of k, describe each segment in plain language, and note whether scaling or skewness affects the result."
+- id: Q11
+  question: "Investigate suspicious patterns in the transactions table and finish with a concise grounded summary stating: (1) direct answer, (2) exact tool numbers only, and (3) caveats or sampling limits."

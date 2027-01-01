@@ -34,3 +34,10 @@ transactions:
     amount_eur: Amount of the transaction in EUR.
     tx_per_day: Average number of transactions per day of the same card.
   notes: Transaction patterns with frequency variations.
+
+energy_usage:
+  description: Energy consumption of a building, one row per hour.
+  columns:
+    consumption_kwh: Energy consumed in kWh.
+    outside_temp_c: Outside temperature in degrees Celsius.
+  notes: Energy usage patterns with seasonal variations.

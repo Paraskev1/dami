@@ -16,8 +16,8 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, ValidationError
 
-OpName = Literal["drop_duplicates", "linear_fix", "fill_missing", "mark_stuck_as_missing",
-                 "swap_columns_where", "clip", "drop_rows_where"]
+OpName = Literal["drop_duplicates", "linear_fix", "fill_missing", "fill_missing_by_machine",
+                 "mark_stuck_as_missing", "swap_columns_where", "clip", "drop_rows_where"]
 
 
 class Step(BaseModel):
@@ -106,6 +106,19 @@ def apply_step(df: pd.DataFrame, step: Step) -> pd.DataFrame:
         value = {"median": df[step.column].median(), "mean": df[step.column].mean(), "zero": 0.0}[method]
         df[step.column] = df[step.column].fillna(value)
         return df
+    if step.op == "fill_missing_by_machine":
+      if "machine" not in df.columns:
+          raise ValueError("fill_missing_by_machine requires a 'machine' column.")
+      method = step.method or "median"
+      if method == "zero":
+          df[step.column] = df[step.column].fillna(0.0)
+          return df
+      grouped = df.groupby("machine")[step.column]
+      imputed = grouped.transform(method)
+      # Fallback if an entire machine group is all-NaN
+      fallback = df[step.column].median() if method == "median" else df[step.column].mean()
+      df[step.column] = df[step.column].fillna(imputed).fillna(fallback if pd.notna(fallback) else 0.0)
+      return df
     if step.op == "mark_stuck_as_missing":
         min_run = step.min_run or 5
         for _, part in df.groupby("machine") if "machine" in df else [(None, df)]:
